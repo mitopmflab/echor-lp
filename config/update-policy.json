@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "latestVersion": "1.4.1",
+  "latestVersion": "2.0.0",
   "minimumWritableVersion": null,
-  "updateMode": "none",
-  "publishedAt": "2026-07-31T15:06:04Z"
+  "updateMode": "recommended",
+  "publishedAt": "2026-12-02T02:04:50Z"
 }
