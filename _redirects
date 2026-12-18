@@ -1,0 +1,11 @@
+# Internal files that must not be served on echor.dannpen.com.
+# Format: https://developers.cloudflare.com/pages/configuration/redirects/
+# Static rules first, then the one splat rule. 404 is not a supported code, so 301 to /.
+/CLAUDE.md / 301
+/tweaks-app.jsx / 301
+/tweaks-panel.jsx / 301
+/.thumbnail / 301
+/.gitignore / 301
+/dannpen-site/README.md / 301
+/campaign/_build / 301
+/campaign/_build/* / 301
