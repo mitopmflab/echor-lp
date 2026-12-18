@@ -3,5 +3,14 @@
   "latestVersion": "2.0.0",
   "minimumWritableVersion": null,
   "updateMode": "recommended",
-  "publishedAt": "2026-12-02T02:04:50Z"
+  "publishedAt": "2026-12-02T02:04:50Z",
+  "announcement": {
+    "id": "winter-cp-2026",
+    "enabled": true,
+    "startAt": "2026-12-21T18:30:00+09:00",
+    "endAt": "2027-01-18T00:00:00+09:00",
+    "locales": ["ja"],
+    "storefronts": ["JPN"],
+    "minAppVersion": "2.1.1"
+  }
 }
