@@ -119,3 +119,26 @@ img{height:auto}picture{display:block}
 .hero h1 span.pe{margin-right:-.64em}.hero h1 span.pq{margin-right:-.2em}
 .tagw{word-break:keep-all;overflow-wrap:normal}
 .dates .wd{font-feature-settings:"halt";font-size:.8em}
+
+/* Share guide: static, simplified UI illustrations. */
+.share-howto{list-style:none;padding:0;margin:0;display:grid;gap:10px;text-align:left}
+.share-howto li{display:grid;grid-template-columns:108px minmax(0,1fr);align-items:center;gap:14px;padding:10px 12px;background:#fcf8f4;border:1px solid var(--line);border-radius:16px}
+.guide-phone{position:relative;width:100%;height:145px;overflow:hidden;border:1px solid #c9c0b6;border-radius:12px;background:#faf9f6;padding:12px 6px 7px;color:#514b45;box-shadow:0 3px 9px #584a3c15}
+.guide-phone:before{content:"";display:block;position:absolute;top:4px;left:38%;width:24%;height:3px;border-radius:6px;background:#68625c}
+.guide-title{text-align:center;font-size:9px;line-height:1.4;font-weight:650;margin:5px 0 8px}
+.guide-words{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.guide-words span{display:grid;place-items:center;text-align:center;background:#fffdfa;border:1px solid #e8dfd5;border-radius:6px;font-family:var(--serif);font-size:7px;line-height:1.5;min-height:40px;padding:3px;overflow-wrap:anywhere}
+.guide-target{outline:2px solid #ad8556;outline-offset:1px}
+.guide-menu-phone .guide-words{opacity:.48}
+.guide-menu{position:absolute;left:6px;right:6px;top:59px;border:1px solid #ddd5c9;background:#fffdfa;border-radius:8px;box-shadow:0 3px 12px #54463825;padding:4px}
+.guide-menu span{display:block;padding:6px 2px;font-size:9px;text-align:center;border-radius:3px;line-height:1.4}
+.guide-menu span+span{border-top:1px solid #eee8df}
+.guide-preview{aspect-ratio:1;max-width:78px;margin:0 auto 7px;border-radius:3px;background:radial-gradient(ellipse at 90% 100%,#dfcbb5,transparent 60%),#f1e8dc;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--serif);text-align:center;font-size:8px;line-height:1.6;padding:4px}
+.guide-preview small{font-family:inherit;font-size:7px;color:#80746b;margin-top:6px}
+.guide-cta{display:block;border-radius:20px;background:#5c5751;color:white;text-align:center;font-size:8px;line-height:1.5;padding:3px 1px}
+.guide-copy b{font-size:15px;line-height:1.6;display:block}
+.guide-copy p{font-size:13px;line-height:1.7;margin:4px 0 0;color:var(--muted)}
+.guide-caption{margin:9px 0 16px;text-align:center}
+.entry-notes p+p{margin-top:8px}
+.guide-copy .nb{white-space:nowrap}
+@media(max-width:355px){.share-howto li{grid-template-columns:96px minmax(0,1fr);gap:11px;padding:9px}.guide-copy b{font-size:14px}.guide-menu span{white-space:nowrap;font-size:8px;letter-spacing:-.02em}}
