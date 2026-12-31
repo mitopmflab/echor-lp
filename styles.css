@@ -68,15 +68,33 @@ em{font-style:normal;color:var(--ink-0);
   background:linear-gradient(transparent 70%, rgba(42,39,36,.08) 70%);
   padding:0 .1em;}
 
-/* ───────── reveal (IntersectionObserver) ───────── */
+/* ───────── reveal ─────────
+   The text is visible by default, with or without JS. Motion is an extra:
+   motion.js adds .is-pending only after the visitor's first scroll, and only
+   to elements still below the viewport. A pending element is faint, never
+   fully transparent. */
 .reveal{
-  opacity:0;
-  transform:translateY(14px);
   transition:opacity calc(1.6s * var(--m-speed)) cubic-bezier(.2,.6,.2,1),
              transform calc(1.6s * var(--m-speed)) cubic-bezier(.2,.6,.2,1);
   transition-delay: var(--delay, 0ms);
 }
-.reveal.is-in{opacity:1; transform:none}
+.reveal.is-pending{
+  opacity:.35;
+  transform:translateY(14px);
+  transition:none;
+}
+
+/* First view: position only, no fade. Runs without JS. */
+@keyframes heroSettle{
+  from{ transform:translateY(14px); }
+  to  { transform:none; }
+}
+.hero-inner.reveal{ animation:heroSettle calc(1.6s * var(--m-speed)) cubic-bezier(.2,.6,.2,1); }
+
+@media (prefers-reduced-motion: reduce){
+  .hero-inner.reveal{ animation:none; }
+  .reveal, .reveal.is-pending{ opacity:1; transform:none; transition:none; }
+}
 
 /* ───────── NAV ───────── */
 .nav{
@@ -347,9 +365,10 @@ h2.section-label{ font-weight:normal; }
    「響いたことば」と「散らばる、ということ」を1つの流れに統合。
    スクロールで実用メモが少しずつ増え、断片が日常の中に紛れていく。
    ───────────────────────────────────────────────── */
+/* Initial value 1 = every card readable when JS does not run; motion.js sets the live value. */
 @property --mp {
   syntax: '<number>';
-  initial-value: 0;
+  initial-value: 1;
   inherits: true;
 }
 
@@ -456,7 +475,7 @@ h2.section-label{ font-weight:normal; }
      the staggering subtle — even the latest card is already at low
      opacity from the start, and rises smoothly. */
   --emerge: max(0, min(1,
-    (var(--mp, 0) - var(--appear-at, 0) * 0.35) / 0.72
+    (var(--mp, 1) - var(--appear-at, 0) * 0.35) / 0.72
   ));
   transform: rotate(var(--r, 0deg));
   transform-origin: 50% 50%;
@@ -1740,7 +1759,6 @@ h2.section-label{ font-weight:normal; }
   }
   .linger-quote{
     position: relative; z-index: 1;
-    opacity: 0;
     transition: opacity 1.4s ease;
   }
   .linger-memo{
@@ -1748,7 +1766,6 @@ h2.section-label{ font-weight:normal; }
     margin-top: -110px;           /* layout: memo starts 110px into quote */
     max-width: 280px; width: calc(100% - 48px);
     align-self: center;
-    opacity: 0;
     transition: opacity 1.4s ease;
   }
 
@@ -1783,8 +1800,10 @@ h2.section-label{ font-weight:normal; }
     transform: translateX(28px) translateY(-16px) rotate(6deg);
   }
 
-  .linger-quote.linger-card-in,
-  .linger-memo.linger-card-in{ opacity: 1; }
+  /* Waiting cards (added by motion.js after the first scroll): faint, never
+     fully transparent. .15 is the resting presence the memos have on wide screens. */
+  .linger-quote.is-pending{ opacity: .35; transition: none; }
+  .linger-memo.is-pending{ opacity: .15; transition: none; z-index: 0; }  /* behind the quote until it appears */
 }
 
 @media (max-width: 480px) and (prefers-reduced-motion: reduce){
