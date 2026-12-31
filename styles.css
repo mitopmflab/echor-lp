@@ -1708,7 +1708,6 @@ h2.section-label{ font-weight:normal; }
   .br-pc{ display: none; }
 
   /* Visual centering corrections (letter-spacing trailing space compensation) */
-  .linger-head-sub{ transform: translateX(5px); }
   .why-title h3{ transform: translateX(8px); }
   .closing-line.line-1{ transform: translateX(10px); }
   .closing-line.line-2{ transform: translateX(5px); }
