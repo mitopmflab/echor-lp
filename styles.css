@@ -316,6 +316,7 @@ em{font-style:normal;color:var(--ink-0);
   max-width:1040px; margin:0 auto 18px;
   font-family:var(--f-min); font-size:13px;
   line-height:2.1; color:var(--ink-2); font-weight:300;
+  word-break:keep-all; overflow-wrap:anywhere;  /* lines break only at the <wbr>/<br> between phrases */
 }
 .about-echor p:last-child{ margin-bottom:0; }
 
@@ -1695,7 +1696,7 @@ h2.section-label{ font-weight:normal; }
   .hero{ padding: 120px 20px 100px; overflow: hidden; }
   .hero-title{ font-size: 28px; line-height: 1.65; transform: translateX(10px); }
   .sp-block{ display: block; }
-  /* about-echor: PC改行タグを非表示にしてスマホで自然に折り返す */
+  /* br-pc: PC改行タグを非表示にしてスマホで自然に折り返す（使い方ページで使用） */
   .br-pc{ display: none; }
 
   /* Visual centering corrections (letter-spacing trailing space compensation) */
