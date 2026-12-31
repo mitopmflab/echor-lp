@@ -1481,6 +1481,10 @@ h2.section-label{ font-weight:normal; }
   font-size:14px; line-height:2.2; color:var(--ink-1);
   margin:0; max-width:380px;
 }
+.feature-text .feature-note{
+  margin-top:20px; font-size:12px; line-height:2; color:var(--ink-1);
+}
+.feature-note span{ display:inline-block; }  /* on narrow screens, break between the two phrases */
 
 .feature-phone{
   position:relative;
@@ -1501,6 +1505,12 @@ h2.section-label{ font-weight:normal; }
   padding:8px;
   box-shadow: 0 30px 60px -30px rgba(42,39,36,.35),
               0 0 0 1px rgba(42,39,36,.06);
+}
+/* Published screenshot that already includes its phone frame (520/650 of the
+   width): 350px wide = the same 280px phone as the others. */
+.phone-shot{
+  position:relative; z-index:1; display:block;
+  width:350px; max-width:100%; height:auto;
 }
 .phone-notch{
   position:absolute; left:50%; top:14px; transform:translateX(-50%);
