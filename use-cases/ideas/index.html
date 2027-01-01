@@ -23,7 +23,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@200;300;400;500&family=Shippori+Mincho+B1:wght@300;400;500;600&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="../../styles.css?v=3" />
+<link rel="stylesheet" href="../../styles.css?v=8" />
 <link rel="stylesheet" href="../../legal.css" />
 <script>
 (function(){
@@ -31,7 +31,7 @@
   var isAndroid=/Android/i.test(ua);
   var isIOS=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   if(isAndroid)document.documentElement.classList.add('is-android');
-  else if(!isIOS)document.documentElement.classList.add('is-desktop');
+  else document.documentElement.classList.add(isIOS?'is-ios':'is-desktop');
 })();
 </script>
 </head>

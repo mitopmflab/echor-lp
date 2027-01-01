@@ -126,6 +126,7 @@ em{font-style:normal;color:var(--ink-0);
 .hero{
   position:relative;
   min-height:100vh;
+  min-height:min(100vh, 1500px); /* on very tall viewports the text stays near the top */
   display:flex; align-items:center; justify-content:center;
   padding:160px 24px 120px;
   overflow:hidden;
@@ -244,16 +245,16 @@ em{font-style:normal;color:var(--ink-0);
 .cta-appstore{ display:inline-block; margin-top:0; }
 .cta-appstore img{ height:44px; display:block; border:0; }
 /* Android CTA */
-.cta-android{ display:none; margin-top:20px; text-align:center; }
+.cta-android{ margin-top:40px; padding-top:32px; border-top:1px solid var(--rule); text-align:center; }
 .cta-android-title{ font-size:13px; font-weight:500; letter-spacing:.05em; color:var(--ink-0); margin:0 0 6px; }
 .cta-android-desc{ font-size:11px; color:var(--ink-2); letter-spacing:.08em; margin:0 0 16px; }
 /* is-android: swap CTA visibility */
 .is-android .cta-appstore-label{ display:none; }
 .is-android .cta-appstore{ display:none; }
-.is-android .cta-android{ display:block; }
+.is-android .cta-android{ margin-top:20px; padding-top:0; border-top:0; }
 .is-android .nav-cta{ display:none; }
-/* is-desktop: show both iOS (primary) and Android (secondary) CTAs */
-.is-desktop .cta-android{ display:block; margin-top:40px; padding-top:32px; border-top:1px solid var(--rule); }
+/* Default (PC, unknown device, no JavaScript): App Store first, Android second. Only iPhone / iPad hides it. */
+.is-ios .cta-android{ display:none; }
 
 /* drifting word fragments behind hero */
 .drift-field{
