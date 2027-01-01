@@ -1,0 +1,111 @@
+// Run from the repository root: node --test campaign/_build/lp-measure.test.mjs
+// This folder is redirected to / by _redirects, so the file is not served. Ported from minamor-app web/lib/lp/__tests__/measure.test.ts @ f9d97317.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { onRequestGet, onRequestPost, toDataPoint } from '../../functions/api/collect.js';
+
+const ROOT = new URL('../../', import.meta.url).pathname;
+const BASE = '6ffac4f'; // production before the measurement branch
+const PAGES = ['index.html', 'use-cases/ideas/index.html', 'use-cases/quotes/index.html', 'use-cases/reading-notes/index.html'];
+const read = (f) => readFileSync(ROOT + f, 'utf8');
+const git = (...a) => execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8', maxBuffer: 1 << 26 });
+
+const HOST = 'echor.dannpen.com';
+const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148';
+const click = { event: 'app_store_cta_click', path: '/', referrer: 't.co', utm_source: 'x', utm_medium: 'social', cta_position: 'hero', app_store_state: 'released' };
+
+async function post(body, { host = HOST, headers = {}, country = 'JP', env = {} } = {}) {
+  const written = [];
+  const request = new Request(`https://${host}/api/collect`, { method: 'POST', headers: { Origin: `https://${host}`, 'User-Agent': UA, ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+  Object.defineProperty(request, 'cf', { value: country === null ? undefined : { country } });
+  const res = await onRequestPost({ request, env: { LP_EVENTS: { writeDataPoint: (p) => written.push(p) }, ...env } });
+  return { status: res.status, written };
+}
+
+test('receiver writes the fixed column order, without the country', async () => {
+  const { status, written } = await post(click);
+  assert.equal(status, 204);
+  assert.deepEqual(written, [{ indexes: ['echor-lp'], doubles: [1], blobs: ['app_store_cta_click', '/', 'x', 'social', '', 't.co', 'hero', 'released', '0', '', '', 'echor'] }]);
+});
+
+test('receiver keeps only allowed values', () => {
+  const p = toDataPoint({ event: 'lp_page_view', path: '/?q=1', referrer: '192.168.0.1', utm_source: 'me@example.com', utm_campaign: 'taro.yamada', utm_content: '09012345678', utm_term: 'abc', cta_position: 'hero', note: 'secret' });
+  assert.deepEqual(p.blobs, ['lp_page_view', '', 'other', '', 'other', '', '', '', '0', 'other', 'other', 'echor']);
+  assert.equal(toDataPoint({ event: 'lp_page_view', utm_campaign: 'echor_winter_202612' }).blobs[4], 'echor_winter_202612');
+  for (const bad of [null, {}, { event: 'heartbeat' }, { event: 'android_waitlist_cta_click', cta_position: 'hero' }, { ...click, cta_position: 'closing' }, { ...click, app_store_state: 'soon' }]) assert.equal(toDataPoint(bad), null);
+});
+
+test('receiver stores Japan only', async () => {
+  for (const country of ['US', 'TW', 'CN', 'FR', 'GB', 'XX', 'T1', 'jp', '', null]) assert.equal((await post(click, { country })).written.length, 0, String(country));
+});
+
+test('receiver drops other origins, bots, prefetch, broken or large bodies, and obeys the stop switch', async () => {
+  const r = [
+    await post(click, { headers: { Origin: 'https://example.com' } }), await post(click, { headers: { 'User-Agent': 'Googlebot/2.1' } }),
+    await post(click, { headers: { 'Sec-Purpose': 'prefetch' } }), await post('x'.repeat(2000)), await post('{'), await post(click, { env: { LP_COLLECT_OFF: '1' } }),
+  ];
+  assert.deepEqual(r.map((x) => x.status), [403, 204, 204, 413, 400, 204]);
+  assert.equal(r.flatMap((x) => x.written).length, 0);
+});
+
+test('previews do not write; only one named preview host can, and a missing binding is harmless', async () => {
+  for (const host of ['preview-x.echor-lp.pages.dev', 'echor-lp.pages.dev', 'dannpen.com', 'dannpen.pages.dev']) assert.equal((await post(click, { host })).written.length, 0, host);
+  const named = 'feat-lp-measurement.echor-lp.pages.dev';
+  assert.equal((await post(click, { host: named, env: { LP_PREVIEW_HOST: named } })).written.length, 1);
+  assert.equal((await post(click, { host: 'echor-lp.pages.dev', env: { LP_PREVIEW_HOST: 'echor-lp.pages.dev' } })).written.length, 0);
+  assert.equal((await post(click, { env: { LP_EVENTS: undefined } })).status, 204);
+  assert.equal((await post(click, { env: { LP_EVENTS: { writeDataPoint() { throw new Error('down'); } } } })).status, 204);
+});
+
+test('heartbeat is off without the key', async () => {
+  const at = (env, key = 'k') => onRequestGet({ request: new Request(`https://${HOST}/api/collect`, { headers: { 'X-Heartbeat-Key': key } }), env });
+  const n = []; const LP_EVENTS = { writeDataPoint: (p) => n.push(p) };
+  assert.deepEqual([(await at({})).status, (await at({ LP_HEARTBEAT_KEY: 'k', LP_EVENTS }, 'z')).status, (await at({ LP_HEARTBEAT_KEY: 'k', LP_EVENTS })).status, n.length], [404, 404, 204, 1]);
+});
+
+function run({ search = '', hostname = HOST, webdriver = false, beacon } = {}) {
+  const sent = [], listeners = {};
+  const document = { currentScript: { getAttribute: () => HOST }, referrer: 'https://t.co/abc?x=1', prerendering: false, addEventListener: (t, f) => { listeners[t] = f; } };
+  const window = { location: { search, hostname, pathname: '/' } };
+  const navigator = { webdriver, sendBeacon: beacon || ((u, b) => sent.push([u, JSON.parse(b)])) };
+  new Function('window', 'document', 'navigator', read('lp-measure.js'))(window, document, navigator);
+  const link = { getAttribute: (n) => ({ 'data-cta-position': 'bottom', 'data-app-store-state': 'released' })[n] ?? null };
+  let prevented = false;
+  const clickLink = () => listeners.click?.({ type: 'click', target: { closest: () => link }, preventDefault() { prevented = true; } });
+  return { sent, clickLink, prevented: () => prevented };
+}
+
+test('sender: one view and one event per click; known UTM names and referrer host only; never blocks the link', () => {
+  const r = run({ search: '?utm_source=x&utm_content=post&q=private' }); r.clickLink();
+  const base = { path: '/', referrer: 't.co', utm_source: 'x', utm_content: 'post' };
+  assert.deepEqual(r.sent, [['/api/collect', { event: 'lp_page_view', ...base }], ['/api/collect', { event: 'app_store_cta_click', ...base, cta_position: 'bottom', app_store_state: 'released' }]]);
+  assert.equal(r.prevented(), false);
+  assert.doesNotThrow(() => run({ beacon() { throw new Error('blocked'); } }).clickLink());
+});
+
+test('sender: silent on previews and under automation; stores nothing; adds no analytics tag', () => {
+  assert.equal(run({ hostname: 'preview-x.echor-lp.pages.dev' }).sent.length, 0);
+  assert.equal(run({ webdriver: true }).sent.length, 0);
+  const code = read('lp-measure.js').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(code, /localStorage|sessionStorage|cookie|measure=|cloudflareinsights|gtag|google|preventDefault|setTimeout/i);
+});
+
+test('pages: the only change is the two attributes and the script tag', () => {
+  for (const f of PAGES) {
+    const now = read(f);
+    const undone = now.replace(/ data-cta-position="(hero|nav|bottom)" data-app-store-state="released"/g, '').replace('<script src="/lp-measure.js?v=1" data-host="echor.dannpen.com" defer></script>\n', '');
+    assert.equal(undone, git('show', `${BASE}:${f}`), f);
+    const links = now.match(/<a [^>]*apps\.apple\.com[^>]*>/g);
+    assert.equal(links.length, f === 'index.html' ? 3 : 2);
+    for (const a of links) assert.match(a, /data-cta-position="(hero|nav|bottom)" data-app-store-state="released"/);
+  }
+});
+
+test('nothing else changed: 404, _redirects, _headers, policies, campaigns; the Function covers one path', () => {
+  const changed = new Set([...git('diff', '--name-only', BASE).split('\n'), ...git('ls-files', '--others', '--exclude-standard').split('\n')].filter(Boolean));
+  assert.deepEqual([...changed].sort(), [...PAGES, '_routes.json', 'campaign/_build/lp-measure.test.mjs', 'functions/api/collect.js', 'lp-measure.js'].sort());
+  assert.deepEqual(JSON.parse(read('_routes.json')), { version: 1, include: ['/api/collect'], exclude: [] });
+  assert.match(read('_redirects'), /^\/campaign\/_build\/\* \/ 301$/m);
+});
