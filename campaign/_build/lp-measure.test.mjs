@@ -29,7 +29,10 @@ async function post(body, { host = HOST, headers = {}, country = 'JP', env = {} 
 test('receiver writes the fixed column order, without the country', async () => {
   const { status, written } = await post(click);
   assert.equal(status, 204);
-  assert.deepEqual(written, [{ indexes: ['echor-lp'], doubles: [1], blobs: ['app_store_cta_click', '/', 'x', 'social', '', 't.co', 'hero', 'released', '0', '', '', 'echor'] }]);
+  const again = await post(click);
+  assert.match(written[0].indexes[0], /^echor-lp:[0-9a-f-]{36}$/);
+  assert.notEqual(written[0].indexes[0], again.written[0].indexes[0]);
+  assert.deepEqual(written, [{ indexes: written[0].indexes, doubles: [1], blobs: ['app_store_cta_click', '/', 'x', 'social', '', 't.co', 'hero', 'released', '0', '', '', 'echor'] }]);
 });
 
 test('receiver keeps only allowed values', () => {

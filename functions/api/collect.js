@@ -70,9 +70,11 @@ export function toDataPoint(body) {
   ]);
 }
 
-/** Column order is fixed (blob1..blob12); add at the end only. */
+/** Column order is fixed (blob1..blob12); add at the end only.
+ * Analytics Engine thins out events written quickly under one index value, which distorts small counts. Each event gets its
+ * own random index instead. The number is made here, says nothing about the visitor, and is never sent to the browser. */
 function dataPoint(blobs) {
-  return { indexes: [SITE.id], blobs, doubles: [1] };
+  return { indexes: [`${SITE.id}:${crypto.randomUUID()}`], blobs, doubles: [1] };
 }
 
 export async function onRequestPost({ request, env }) {
