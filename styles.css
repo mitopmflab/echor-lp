@@ -126,6 +126,7 @@ em{font-style:normal;color:var(--ink-0);
 .hero{
   position:relative;
   min-height:100vh;
+  min-height:min(100vh, 1500px); /* on very tall viewports the text stays near the top */
   display:flex; align-items:center; justify-content:center;
   padding:160px 24px 120px;
   overflow:hidden;
