@@ -7,6 +7,9 @@
 (function(){
   const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // Without IntersectionObserver nothing is ever set to wait, so all text stays visible.
+  const canReveal = !prefersReduced && 'IntersectionObserver' in window;
+
   // hero copy (so Tweaks can swap it via setHero)
   const HERO_VARIANTS = {
     a: {
@@ -33,30 +36,30 @@
   };
   window.__echor.setHero('a');
 
-  // reveal on scroll — slow fade up
-  const io = new IntersectionObserver((entries) => {
-    entries.forEach(e => {
-      if(e.isIntersecting){
-        e.target.classList.add('is-in');
-        io.unobserve(e.target);
-      }
+  // reveal on scroll — slow rise. Text is visible by default (styles.css);
+  // on the first scroll, only what is still below the viewport starts waiting.
+  if(canReveal){
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        // in view, or already scrolled past (anchor links, fast scrolling)
+        if(e.isIntersecting || e.boundingClientRect.bottom < 0){
+          e.target.classList.remove('is-pending');
+          io.unobserve(e.target);
+        }
+      });
+    }, {
+      rootMargin: '0px 0px -10% 0px',
+      threshold: 0.12
     });
-  }, {
-    rootMargin: '0px 0px -10% 0px',
-    threshold: 0.12
-  });
 
-  document.querySelectorAll('.reveal').forEach(el => {
-    if(prefersReduced){ el.classList.add('is-in'); return; }
-    io.observe(el);
-  });
-
-  // hero gets revealed immediately on load (no scroll trigger needed)
-  requestAnimationFrame(() => {
-    document.querySelectorAll('.hero .reveal').forEach(el => {
-      el.classList.add('is-in');
-    });
-  });
+    window.addEventListener('scroll', () => {
+      document.querySelectorAll('.reveal').forEach(el => {
+        if(el.getBoundingClientRect().top < window.innerHeight) return;
+        io.observe(el);
+        el.classList.add('is-pending');
+      });
+    }, { passive: true, once: true });
+  }
 
   // gentle ripple on click anywhere within hero
   const hero = document.querySelector('.hero');
@@ -363,47 +366,46 @@
 //   Stage 2) quote center が viewport center 付近に来たら memo を起動
 //            → rootMargin -50% + threshold 0.4 で発火
 //            → 900ms 後から 220ms 間隔でカード順次出現
-// Stage 2 の IO は Stage 1 発火後に動的に生成 (per-quote)。
+// 待機状態 (.is-pending) は最初のスクロール後にだけ付く。JS が動かなければ全カードが見える。
 // ─────────────────────────────────────────────────
 (function setupLingerMobileFade(){
   if(!window.matchMedia('(max-width: 480px)').matches) return;
 
-  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  if(prefersReduced){
-    document.querySelectorAll('#linger .linger-quote, #linger .linger-memo')
-      .forEach(el => el.classList.add('linger-card-in'));
-    return;
-  }
+  // Cards are visible by default (styles.css). No motion → nothing to do.
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if(!('IntersectionObserver' in window)) return;
 
   // Stage 2: quote が viewport 中央付近に来たら memo を遅延出現させる
-  function armMemoTrigger(quote, group) {
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach(e => {
-        if(!e.isIntersecting) return;
-        io.unobserve(e.target);
-        group.querySelectorAll('.linger-memo').forEach((memo, i) => {
-          setTimeout(() => memo.classList.add('linger-card-in'), 500 + i * 200);
-        });
-      });
-    }, {
-      rootMargin: '0px 0px -50% 0px',  // effective root = viewport 上半分
-      threshold: 0.4                    // quote center ≈ viewport center で発火
-    });
-    io.observe(quote);
-  }
-
-  // Stage 1: quote が画面に入り始めたら即フェードイン、その後 memo trigger をセット
-  const quoteShowIO = new IntersectionObserver((entries) => {
+  const memoIO = new IntersectionObserver((entries) => {
     entries.forEach(e => {
-      if(!e.isIntersecting) return;
-      quoteShowIO.unobserve(e.target);
-      e.target.classList.add('linger-card-in');
+      if(!e.isIntersecting && e.boundingClientRect.bottom >= 0) return;
+      memoIO.unobserve(e.target);
+      e.target.closest('.linger-group').querySelectorAll('.linger-memo').forEach((memo, i) => {
+        setTimeout(() => memo.classList.remove('is-pending'), 500 + i * 200);
+      });
+    });
+  }, {
+    rootMargin: '0px 0px -50% 0px',  // effective root = viewport 上半分
+    threshold: 0.4                    // quote center ≈ viewport center で発火
+  });
 
-      const group = e.target.closest('.linger-group');
-      if(group) armMemoTrigger(e.target, group);
+  // Stage 1: quote が画面に入り始めたら即表示、その後 memo trigger をセット
+  const quoteIO = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if(!e.isIntersecting && e.boundingClientRect.bottom >= 0) return;
+      quoteIO.unobserve(e.target);
+      e.target.classList.remove('is-pending');
+      memoIO.observe(e.target);
     });
   }, { threshold: 0.2 });  // 20% 見えたら quote 表示（早め）
 
-  document.querySelectorAll('#linger .linger-quote').forEach(q => quoteShowIO.observe(q));
+  // 最初のスクロールの時点で、まだ画面より下にあるグループだけを待機状態にする
+  window.addEventListener('scroll', () => {
+    document.querySelectorAll('#linger .linger-group').forEach(group => {
+      const quote = group.querySelector('.linger-quote');
+      if(!quote || quote.getBoundingClientRect().top < window.innerHeight) return;
+      quoteIO.observe(quote);
+      group.querySelectorAll('.linger-quote, .linger-memo').forEach(el => el.classList.add('is-pending'));
+    });
+  }, { passive: true, once: true });
 })();
