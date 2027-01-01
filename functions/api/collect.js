@@ -1,11 +1,11 @@
 /* dannpen LP measurement (receiver): Cloudflare Pages Function + Workers Analytics Engine binding LP_EVENTS.
- * Shared with minamor-app web/functions/api/collect.js @ f9d97317; echor differences: SITE, Japan only, no waitlist event.
+ * Common spec: minamor-app docs/delivery/web/lp-measurement-spec.md @ 83588e1d. echor differences: SITE, Japan only, QA run ID.
  * Nothing about the visitor is stored: no IP, no User-Agent, no cookie, no raw query string. */
 const SITE = { id: 'echor-lp', app: 'echor', host: 'echor.dannpen.com', pages: 'echor-lp.pages.dev' };
 
 const MAX_BODY = 1024;
 const BOT = /bot|crawl|spider|slurp|headless|lighthouse|facebookexternalhit|preview|curl|wget|python/i;
-const EVENTS = ['lp_page_view', 'app_store_cta_click'];
+const EVENTS = ['lp_page_view', 'app_store_cta_click', 'android_waitlist_cta_click'];
 const POSITIONS = ['hero', 'nav', 'bottom'];
 const STATES = ['preorder', 'released'];
 // Known sources / mediums are kept; any other value is stored as 'other' (never the raw text).
@@ -72,7 +72,8 @@ export function toDataPoint(body) {
 
 /** Column order is fixed (blob1..blob12); add at the end only.
  * Analytics Engine thins out events written quickly under one index value, which distorts small counts. Each event gets its
- * own random index instead. The number is made here, says nothing about the visitor, and is never sent to the browser. */
+ * own random index instead. The number is made here, says nothing about the visitor, and is never sent to the browser.
+ * Filter a site by blob12 (app), not by the index. Revisit if the volume grows (common spec 2.1). */
 function dataPoint(blobs) {
   return { indexes: [`${SITE.id}:${crypto.randomUUID()}`], blobs, doubles: [1] };
 }

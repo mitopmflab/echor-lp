@@ -5,7 +5,7 @@
 import { countryOf, storable, writable } from './collect.js';
 
 // Shared with minamor-app web/public/lp-measure.js @ f9d97317. echor differences: this Function decides the host and the
-// country instead of data-host; no ?measure=off (nothing is stored in the browser); no waitlist event.
+// country instead of data-host; no ?measure=off (nothing is stored in the browser).
 // It never touches navigation, so links work when it fails or is blocked.
 const SENDER = String.raw`(function () {
   var params = new URLSearchParams(window.location.search);
@@ -30,8 +30,10 @@ const SENDER = String.raw`(function () {
 
   function onClick(event) {
     if (event.type === 'auxclick' && event.button !== 1) return;
-    var link = event.target && event.target.closest && event.target.closest('a[data-cta-position]');
+    var link = event.target && event.target.closest && event.target.closest('a[data-cta-position], a[data-waitlist-position]');
     if (!link) return;
+    var waitlist = link.getAttribute('data-waitlist-position');
+    if (waitlist) { send('android_waitlist_cta_click', { cta_position: waitlist }); return; }
     send('app_store_cta_click', {
       cta_position: link.getAttribute('data-cta-position'),
       app_store_state: link.getAttribute('data-app-store-state'),

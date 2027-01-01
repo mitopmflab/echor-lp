@@ -39,7 +39,7 @@ test('receiver keeps only allowed values', () => {
   const p = toDataPoint({ event: 'lp_page_view', path: '/?q=1', referrer: '192.168.0.1', utm_source: 'me@example.com', utm_campaign: 'taro.yamada', utm_content: '09012345678', utm_term: 'abc', cta_position: 'hero', note: 'secret' });
   assert.deepEqual(p.blobs, ['lp_page_view', '', 'other', '', 'other', '', '', '', '0', 'other', 'other', 'echor']);
   assert.equal(toDataPoint({ event: 'lp_page_view', utm_campaign: 'echor_winter_202612' }).blobs[4], 'echor_winter_202612');
-  for (const bad of [null, {}, { event: 'heartbeat' }, { event: 'android_waitlist_cta_click', cta_position: 'hero' }, { ...click, cta_position: 'closing' }, { ...click, app_store_state: 'soon' }]) assert.equal(toDataPoint(bad), null);
+  for (const bad of [null, {}, { event: 'heartbeat' }, { event: 'android_waitlist_cta_click', cta_position: 'closing' }, { ...click, cta_position: 'closing' }, { ...click, app_store_state: 'soon' }]) assert.equal(toDataPoint(bad), null);
 });
 
 test('receiver stores Japan only', async () => {
@@ -139,10 +139,20 @@ test('sender: silent under automation; stores nothing; adds no analytics tag', (
   assert.doesNotMatch(code, /localStorage|sessionStorage|cookie|measure=|cloudflareinsights|gtag|google|preventDefault|setTimeout/i);
 });
 
-test('pages: the only change is the two attributes and the script tag', () => {
+test('Android waitlist click: its own event, without an app store state', async () => {
+  const { written } = await post({ event: 'android_waitlist_cta_click', path: '/', cta_position: 'hero' });
+  assert.deepEqual(written[0].blobs, ['android_waitlist_cta_click', '/', '', '', '', '', 'hero', '', '0', '', '', 'echor']);
+  const sent = [], listeners = {};
+  new Function('window', 'document', 'navigator', CODE)({ location: { search: '', hostname: HOST, pathname: '/' } }, { referrer: '', addEventListener: (t, f) => { listeners[t] = f; } }, { sendBeacon: (u, b) => sent.push(JSON.parse(b)) });
+  listeners.click({ type: 'click', target: { closest: () => ({ getAttribute: (n) => (n === 'data-waitlist-position' ? 'bottom' : null) }) } });
+  assert.deepEqual(sent[1], { event: 'android_waitlist_cta_click', path: '/', referrer: '', cta_position: 'bottom' });
+  assert.deepEqual(PAGES.map((f) => (read(f).match(/<a [^>]*docs\.google\.com\/forms[^>]*data-waitlist-position="(hero|bottom)"[^>]*>Android/g) || []).length), [2, 1, 1, 1]);
+});
+
+test('pages: the only change is the link attributes and the script tag', () => {
   for (const f of PAGES) {
     const now = read(f);
-    const undone = now.replace(/ data-cta-position="(hero|nav|bottom)" data-app-store-state="released"/g, '').replace('<script src="/api/measure" async referrerpolicy="no-referrer"></script>\n', '');
+    const undone = now.replace(/ data-cta-position="(hero|nav|bottom)" data-app-store-state="released"/g, '').replace(/ data-waitlist-position="(hero|bottom)"/g, '').replace('<script src="/api/measure" async referrerpolicy="no-referrer"></script>\n', '');
     assert.equal(undone, git('show', `${BASE}:${f}`), f);
     const links = now.match(/<a [^>]*apps\.apple\.com[^>]*>/g);
     assert.equal(links.length, f === 'index.html' ? 3 : 2);
