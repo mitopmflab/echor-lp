@@ -8,7 +8,7 @@ import { onRequestGet, onRequestPost, toDataPoint } from '../../functions/api/co
 import { onRequestGet as getSender } from '../../functions/api/measure.js';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
-const BASE = '6ffac4f'; // production before the measurement branch
+const BASE = 'c159bed'; // production before the measurement branch
 const PAGES = ['index.html', 'use-cases/ideas/index.html', 'use-cases/quotes/index.html', 'use-cases/reading-notes/index.html'];
 const read = (f) => readFileSync(ROOT + f, 'utf8');
 const git = (...a) => execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8', maxBuffer: 1 << 26 });
