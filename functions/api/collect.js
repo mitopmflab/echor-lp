@@ -23,12 +23,12 @@ const utm = (value, allowed) => {
 };
 
 // Japan only: an estimated location other than JP, or an unknown one, is not stored. The country itself is never written.
-// The browser still sends the request from every country; only the storage is limited here.
-const storable = (country) => country === 'JP';
+// measure.js uses the same rule to decide who gets the sender; this is the second layer.
+export const storable = (country) => country === 'JP';
 
 // LP_PREVIEW_HOST is set in the Preview environment only, where LP_EVENTS points at the preview dataset.
 // It must be under echor-lp.pages.dev, so never the custom domain or the production pages.dev alias.
-const writable = (hostname, env) => hostname === SITE.host || (hostname === env.LP_PREVIEW_HOST && hostname.endsWith(`.${SITE.pages}`));
+export const writable = (hostname, env) => hostname === SITE.host || (hostname === env.LP_PREVIEW_HOST && hostname.endsWith(`.${SITE.pages}`));
 
 const reply = (status) => new Response(null, { status, headers: { 'Cache-Control': 'no-store' } });
 const match = (value, pattern) => (typeof value === 'string' && pattern.test(value) ? value : '');

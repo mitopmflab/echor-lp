@@ -1,14 +1,16 @@
-/* dannpen LP measurement (sender). Shared with minamor-app web/public/lp-measure.js @ f9d97317.
- * echor differences: no ?measure=off (nothing is stored in the browser) and no waitlist event.
- * No cookies, no IDs, no fingerprinting. It never touches navigation, so links work when it fails or is blocked.
- * Usage: <script src="/lp-measure.js" data-host="<measured host>" defer></script>
- *        and on each store link: data-cta-position="hero|nav|bottom" data-app-store-state="preorder|released" */
-(function () {
-  var script = document.currentScript;
-  var host = script && script.getAttribute('data-host');
+/* Serves the measurement sender, to Japan only: GET /api/measure (script tag in index.html and the three use-case pages).
+ * Everywhere else, and when the location is unknown, the answer is an empty script, so no measuring request is ever sent there.
+ * There is no static file at this path: if Functions are down or over quota, no sender is served and the page is unaffected.
+ * collect.js applies the same country rule again when it receives an event. */
+import { storable, writable } from './collect.js';
+
+// Shared with minamor-app web/public/lp-measure.js @ f9d97317. echor differences: this Function decides the host and the
+// country instead of data-host; no ?measure=off (nothing is stored in the browser); no waitlist event.
+// It never touches navigation, so links work when it fails or is blocked.
+const SENDER = String.raw`(function () {
   var params = new URLSearchParams(window.location.search);
 
-  if (!host || window.location.hostname !== host || navigator.webdriver) return;
+  if (navigator.webdriver) return;
 
   var referrer = '';
   try { referrer = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) { /* unreadable referrer */ }
@@ -38,3 +40,11 @@
   document.addEventListener('click', onClick, true);
   document.addEventListener('auxclick', onClick, true);
 })();
+`;
+
+export function onRequestGet({ request, env }) {
+  const on = writable(new URL(request.url).hostname, env) && env.LP_COLLECT_OFF !== '1' && storable(request.cf?.country);
+  return new Response(on ? SENDER : '', {
+    headers: { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
+  });
+}

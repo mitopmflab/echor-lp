@@ -2,9 +2,10 @@
 // This folder is redirected to / by _redirects, so the file is not served. Ported from minamor-app web/lib/lp/__tests__/measure.test.ts @ f9d97317.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { onRequestGet, onRequestPost, toDataPoint } from '../../functions/api/collect.js';
+import { onRequestGet as getSender } from '../../functions/api/measure.js';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 const BASE = '6ffac4f'; // production before the measurement branch
@@ -65,12 +66,37 @@ test('heartbeat is off without the key', async () => {
   assert.deepEqual([(await at({})).status, (await at({ LP_HEARTBEAT_KEY: 'k', LP_EVENTS }, 'z')).status, (await at({ LP_HEARTBEAT_KEY: 'k', LP_EVENTS })).status, n.length], [404, 404, 204, 1]);
 });
 
+async function sender({ country = 'JP', host = HOST, env = {} } = {}) {
+  const request = new Request(`https://${host}/api/measure`);
+  Object.defineProperty(request, 'cf', { value: country === null ? undefined : { country } });
+  const res = getSender({ request, env });
+  return { status: res.status, type: res.headers.get('Content-Type'), cache: res.headers.get('Cache-Control'), code: await res.text() };
+}
+const CODE = (await sender()).code;
+
+test('sender is served to Japan only; elsewhere, or when unknown, the script is empty and nothing can be sent', async () => {
+  assert.match(CODE, /sendBeacon/);
+  for (const country of ['US', 'TW', 'CN', 'KR', 'FR', 'DE', 'GB', 'CH', 'XX', 'T1', 'jp', '', null]) {
+    const r = await sender({ country });
+    assert.deepEqual([r.status, r.code, r.cache], [200, '', 'private, no-store'], String(country));
+    assert.match(r.type, /^text\/javascript/);
+  }
+});
+
+test('sender is not served on previews (except the named one) or when switched off, and has no static copy to fall back to', async () => {
+  const named = 'feat-lp-measurement.echor-lp.pages.dev';
+  for (const host of [named, 'echor-lp.pages.dev', 'dannpen.com']) assert.equal((await sender({ host })).code, '');
+  assert.equal((await sender({ host: named, env: { LP_PREVIEW_HOST: named } })).code, CODE);
+  assert.equal((await sender({ env: { LP_COLLECT_OFF: '1' } })).code, '');
+  for (const f of ['api', 'lp-measure.js', 'api/measure', 'api/measure.js', 'api/measure.html']) assert.equal(existsSync(ROOT + f), false, f);
+});
+
 function run({ search = '', hostname = HOST, webdriver = false, beacon } = {}) {
   const sent = [], listeners = {};
-  const document = { currentScript: { getAttribute: () => HOST }, referrer: 'https://t.co/abc?x=1', prerendering: false, addEventListener: (t, f) => { listeners[t] = f; } };
+  const document = { referrer: 'https://t.co/abc?x=1', prerendering: false, addEventListener: (t, f) => { listeners[t] = f; } };
   const window = { location: { search, hostname, pathname: '/' } };
   const navigator = { webdriver, sendBeacon: beacon || ((u, b) => sent.push([u, JSON.parse(b)])) };
-  new Function('window', 'document', 'navigator', read('lp-measure.js'))(window, document, navigator);
+  new Function('window', 'document', 'navigator', CODE)(window, document, navigator);
   const link = { getAttribute: (n) => ({ 'data-cta-position': 'bottom', 'data-app-store-state': 'released' })[n] ?? null };
   let prevented = false;
   const clickLink = () => listeners.click?.({ type: 'click', target: { closest: () => link }, preventDefault() { prevented = true; } });
@@ -85,17 +111,16 @@ test('sender: one view and one event per click; known UTM names and referrer hos
   assert.doesNotThrow(() => run({ beacon() { throw new Error('blocked'); } }).clickLink());
 });
 
-test('sender: silent on previews and under automation; stores nothing; adds no analytics tag', () => {
-  assert.equal(run({ hostname: 'preview-x.echor-lp.pages.dev' }).sent.length, 0);
+test('sender: silent under automation; stores nothing; adds no analytics tag', () => {
   assert.equal(run({ webdriver: true }).sent.length, 0);
-  const code = read('lp-measure.js').replace(/\/\*[\s\S]*?\*\//g, '');
+  const code = CODE.replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(code, /localStorage|sessionStorage|cookie|measure=|cloudflareinsights|gtag|google|preventDefault|setTimeout/i);
 });
 
 test('pages: the only change is the two attributes and the script tag', () => {
   for (const f of PAGES) {
     const now = read(f);
-    const undone = now.replace(/ data-cta-position="(hero|nav|bottom)" data-app-store-state="released"/g, '').replace('<script src="/lp-measure.js?v=1" data-host="echor.dannpen.com" defer></script>\n', '');
+    const undone = now.replace(/ data-cta-position="(hero|nav|bottom)" data-app-store-state="released"/g, '').replace('<script src="/api/measure" async referrerpolicy="no-referrer"></script>\n', '');
     assert.equal(undone, git('show', `${BASE}:${f}`), f);
     const links = now.match(/<a [^>]*apps\.apple\.com[^>]*>/g);
     assert.equal(links.length, f === 'index.html' ? 3 : 2);
@@ -103,9 +128,9 @@ test('pages: the only change is the two attributes and the script tag', () => {
   }
 });
 
-test('nothing else changed: 404, _redirects, _headers, policies, campaigns; the Function covers one path', () => {
+test('nothing else changed: 404, _redirects, _headers, policies, campaigns; Functions cover two paths', () => {
   const changed = new Set([...git('diff', '--name-only', BASE).split('\n'), ...git('ls-files', '--others', '--exclude-standard').split('\n')].filter(Boolean));
-  assert.deepEqual([...changed].sort(), [...PAGES, '_routes.json', 'campaign/_build/lp-measure.test.mjs', 'functions/api/collect.js', 'lp-measure.js'].sort());
-  assert.deepEqual(JSON.parse(read('_routes.json')), { version: 1, include: ['/api/collect'], exclude: [] });
+  assert.deepEqual([...changed].sort(), [...PAGES, '_routes.json', 'campaign/_build/lp-measure.test.mjs', 'functions/api/collect.js', 'functions/api/measure.js'].sort());
+  assert.deepEqual(JSON.parse(read('_routes.json')), { version: 1, include: ['/api/collect', '/api/measure'], exclude: [] });
   assert.match(read('_redirects'), /^\/campaign\/_build\/\* \/ 301$/m);
 });
