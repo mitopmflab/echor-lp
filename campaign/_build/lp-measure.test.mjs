@@ -14,6 +14,7 @@ const read = (f) => readFileSync(ROOT + f, 'utf8');
 const git = (...a) => execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8', maxBuffer: 1 << 26 });
 
 const HOST = 'echor.dannpen.com';
+const RUN = 'unit-test-run-0000';
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148';
 const click = { event: 'app_store_cta_click', path: '/', referrer: 't.co', utm_source: 'x', utm_medium: 'social', cta_position: 'hero', app_store_state: 'released' };
 
@@ -53,11 +54,28 @@ test('receiver drops other origins, bots, prefetch, broken or large bodies, and 
 
 test('previews do not write; only one named preview host can, and a missing binding is harmless', async () => {
   for (const host of ['preview-x.echor-lp.pages.dev', 'echor-lp.pages.dev', 'dannpen.com', 'dannpen.pages.dev']) assert.equal((await post(click, { host })).written.length, 0, host);
-  const named = 'feat-lp-measurement.echor-lp.pages.dev';
-  assert.equal((await post(click, { host: named, env: { LP_PREVIEW_HOST: named } })).written.length, 1);
-  assert.equal((await post(click, { host: 'echor-lp.pages.dev', env: { LP_PREVIEW_HOST: 'echor-lp.pages.dev' } })).written.length, 0);
+  const named = 'feat-lp-measurement.echor-lp.pages.dev', env = { LP_PREVIEW_HOST: named, LP_QA_RUN: RUN }, headers = { 'X-LP-QA': RUN };
+  assert.equal((await post(click, { host: named, env, headers })).written.length, 1);
+  assert.equal((await post(click, { host: named, env })).written.length, 0, 'a visitor without the run ID');
+  assert.equal((await post(click, { host: named, env, headers: { 'X-LP-QA': RUN + 'x' } })).written.length, 0);
+  assert.equal((await post(click, { host: named, env: { LP_PREVIEW_HOST: named }, headers })).written.length, 0, 'no run ID set');
+  assert.equal((await post(click, { host: named, env: { ...env, LP_QA_RUN: 'short' }, headers: { 'X-LP-QA': 'short' } })).written.length, 0);
+  assert.equal((await post(click, { host: 'other.echor-lp.pages.dev', env, headers })).written.length, 0);
+  assert.equal((await post(click, { host: 'echor-lp.pages.dev', env: { ...env, LP_PREVIEW_HOST: 'echor-lp.pages.dev' }, headers })).written.length, 0);
   assert.equal((await post(click, { env: { LP_EVENTS: undefined } })).status, 204);
   assert.equal((await post(click, { env: { LP_EVENTS: { writeDataPoint() { throw new Error('down'); } } } })).status, 204);
+});
+
+test('the country can be replaced only by a QA request; the header is ignored in production', async () => {
+  const named = 'feat-lp-measurement.echor-lp.pages.dev', env = { LP_PREVIEW_HOST: named, LP_QA_RUN: RUN };
+  const as = (c, country = 'JP') => ({ host: named, env, country, headers: { 'X-LP-QA': RUN, 'X-LP-QA-Country': c } });
+  for (const c of ['US', 'FR', 'XX', 'T1']) { assert.equal((await post(click, as(c))).written.length, 0, c); assert.equal((await sender(as(c))).code, '', c); }
+  assert.equal((await post(click, as('JP', 'US'))).written.length, 1);
+  const forged = { 'X-LP-QA': RUN, 'X-LP-QA-Country': 'JP' };
+  for (const e of [{}, env]) {
+    assert.equal((await post(click, { country: 'US', headers: forged, env: e })).written.length, 0);
+    assert.equal((await sender({ country: 'US', headers: forged, env: e })).code, '');
+  }
 });
 
 test('heartbeat is off without the key', async () => {
@@ -66,8 +84,8 @@ test('heartbeat is off without the key', async () => {
   assert.deepEqual([(await at({})).status, (await at({ LP_HEARTBEAT_KEY: 'k', LP_EVENTS }, 'z')).status, (await at({ LP_HEARTBEAT_KEY: 'k', LP_EVENTS })).status, n.length], [404, 404, 204, 1]);
 });
 
-async function sender({ country = 'JP', host = HOST, env = {} } = {}) {
-  const request = new Request(`https://${host}/api/measure`);
+async function sender({ country = 'JP', host = HOST, env = {}, headers = {} } = {}) {
+  const request = new Request(`https://${host}/api/measure`, { headers });
   Object.defineProperty(request, 'cf', { value: country === null ? undefined : { country } });
   const res = getSender({ request, env });
   return { status: res.status, type: res.headers.get('Content-Type'), cache: res.headers.get('Cache-Control'), code: await res.text() };
@@ -86,7 +104,8 @@ test('sender is served to Japan only; elsewhere, or when unknown, the script is 
 test('sender is not served on previews (except the named one) or when switched off, and has no static copy to fall back to', async () => {
   const named = 'feat-lp-measurement.echor-lp.pages.dev';
   for (const host of [named, 'echor-lp.pages.dev', 'dannpen.com']) assert.equal((await sender({ host })).code, '');
-  assert.equal((await sender({ host: named, env: { LP_PREVIEW_HOST: named } })).code, CODE);
+  assert.equal((await sender({ host: named, env: { LP_PREVIEW_HOST: named, LP_QA_RUN: RUN }, headers: { 'X-LP-QA': RUN } })).code, CODE);
+  assert.equal((await sender({ host: named, env: { LP_PREVIEW_HOST: named, LP_QA_RUN: RUN } })).code, '', 'a visitor without the run ID');
   assert.equal((await sender({ env: { LP_COLLECT_OFF: '1' } })).code, '');
   for (const f of ['api', 'lp-measure.js', 'api/measure', 'api/measure.js', 'api/measure.html']) assert.equal(existsSync(ROOT + f), false, f);
 });

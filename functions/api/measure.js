@@ -2,7 +2,7 @@
  * Everywhere else, and when the location is unknown, the answer is an empty script, so no measuring request is ever sent there.
  * There is no static file at this path: if Functions are down or over quota, no sender is served and the page is unaffected.
  * collect.js applies the same country rule again when it receives an event. */
-import { storable, writable } from './collect.js';
+import { countryOf, storable, writable } from './collect.js';
 
 // Shared with minamor-app web/public/lp-measure.js @ f9d97317. echor differences: this Function decides the host and the
 // country instead of data-host; no ?measure=off (nothing is stored in the browser); no waitlist event.
@@ -43,7 +43,7 @@ const SENDER = String.raw`(function () {
 `;
 
 export function onRequestGet({ request, env }) {
-  const on = writable(new URL(request.url).hostname, env) && env.LP_COLLECT_OFF !== '1' && storable(request.cf?.country);
+  const on = writable(request, env) && env.LP_COLLECT_OFF !== '1' && storable(countryOf(request, env));
   return new Response(on ? SENDER : '', {
     headers: { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
   });
